@@ -2,6 +2,12 @@
 
 このファイルはリポジトリ全体に適用する、AI支援開発向けの作業ガイドです。既存コード、テスト、設定、`README.md`、`.github/CONTRIBUTING.md`、CI、Issue・PRテンプレートを正として扱い、矛盾や不明点は推測で確定せず人間へ確認してください。
 
+## 作業開始時
+
+- 現在のブランチと`git status`を確認し、既存の未コミット変更を無断で変更・破棄しない
+- 対象Issue、関連コード、設定、テスト、仕様を確認し、影響範囲を整理してから実装する
+- 調査・レビュー・説明だけを依頼された場合は、Issue作成やファイル変更を行わない
+
 ## 1. プロジェクト概要
 
 Ns Shift Optimizer APIは、Ns ShiftからJSONで生成条件を受け取り、OR-Toolsでシフトを最適化してJSONを返すFastAPIサービスです。DjangoやNs ShiftのDBへ直接接続しない、ステートレスなAPI境界を維持します。
@@ -31,7 +37,14 @@ Ns Shift Optimizer APIは、Ns ShiftからJSONで生成条件を受け取り、O
 
 HTTP、入力変換、最適化、結果変換の責務を混在させないでください。
 
-## 4. 開発時に参照するファイル
+## 4. 情報の参照ルール
+
+- 現在の挙動はコード、設定、テストを確認して把握する
+- 開発手順は`.github/CONTRIBUTING.md`と`.github/workflows/ci.yml`を参照する
+- READMEや仕様資料と実装が矛盾する場合は差分を報告する
+- 実装済みの挙動を正しい業務仕様と決めつけず、不明点を推測で確定しない
+
+主な参照先は以下です。
 
 - `README.md`: API構成、ローカル起動、API応答、Cloud Run設定
 - `.github/CONTRIBUTING.md`: GitHub運用と命名規則
@@ -45,11 +58,12 @@ HTTP、入力変換、最適化、結果変換の責務を混在させないで�
 
 ## 5. ローカル開発環境
 
-`.env.example`をコピーし、Ns Shift側と同じAPIキーをローカル`.env`へ設定します。秘密情報はコミットしません。
+既存の`.env`は上書きせず、存在しない場合だけ`.env.example`から作成します。Ns Shift側と同じAPIキーをローカル`.env`へ設定し、秘密情報はコミットしません。AIが起動する場合はバックグラウンド実行を基本とします。
 
 ```bash
-cp .env.example .env
-docker compose up --build
+test -e .env || cp .env.example .env
+docker compose up -d --build
+docker compose ps
 ```
 
 ヘルスチェックは`http://localhost:8080/health`、Swagger UIは`http://localhost:8080/docs`です。Composeは`app/`をマウントし、Uvicornを`--reload`付きの1プロセスで起動します。
@@ -59,6 +73,8 @@ CPU、worker数、seedを変える場合は`.env`を更新し、コンテナを�
 ```bash
 docker compose up -d --force-recreate
 ```
+
+DB・Docker volumeの削除など、データを失う可能性がある操作は人間の承認なしに実行しません。
 
 ## 6. テスト・品質チェック
 
@@ -78,12 +94,18 @@ docker run --rm -v "$(pwd)/tests:/app/tests:ro" ns-shift-optimizer-api python -m
 
 最適化ロジック変更時は、関連する制約テストに加えて同一条件の性能・Solver状態・フェーズ結果を確認してください。
 
+- 失敗時はログから原因を特定し、必要な修正後に同じ検証を再実行する
+- テストや評価基準を弱めて成功させない
+- 同じ失敗が繰り返される場合や仕様判断が必要な場合は、人間へ状況を報告する
+- 実行していない検証を成功として報告しない
+
 ## 7. Issue・ブランチ・コミット・PR
 
 - 作業前に既存Issue・PRを検索し、原則として1 Issue・1ブランチ・1 PRで進める
 - Issueタイトルは`[Feature]`または`[Bug]`、本文は既存テンプレートを使う
 - ブランチは`.github/CONTRIBUTING.md`の`type/description`形式を使う。必要に応じてIssue番号を含める
 - コミットとPRタイトルはConventional Commits形式にする
+- PR作成前に`git diff`を確認し、無関係な変更や不足がないかセルフレビューする
 - PR本文はテンプレートを使い、`Closes #番号`、変更内容、テスト結果、API・性能への影響を記載する
 - CI成功を確認し、マージは人間へ依頼する
 
@@ -103,7 +125,6 @@ docker run --rm -v "$(pwd)/tests:/app/tests:ro" ns-shift-optimizer-api python -m
 - 評価基準、期待値、テスト、ベンチマークを変更して結果を通すこと
 - APIの必須フィールド削除や意味変更など、後方互換性を壊すこと
 - CPU、worker数、seed、タイムアウトを根拠なく変更すること
-- テストの削除・弱体化で検証を通すこと
 - 秘密情報を出力・コミットすること
 - `git reset --hard`、強制push、無断マージを行うこと
 - 本番環境へ無断でアクセス・デプロイすること
@@ -115,6 +136,9 @@ docker run --rm -v "$(pwd)/tests:/app/tests:ro" ns-shift-optimizer-api python -m
 - API契約、制約、Solver状態、性能、実行設定への影響を確認している
 - 最適化変更では制約テストと同条件の性能評価結果を記録している
 - ドキュメントと実装が矛盾していない
+- 仕様や開発コマンドを変更した場合は関連ドキュメントも更新している
+- `AGENTS.md`へ詳細な業務仕様を詰め込まず、情報量が増える場合は将来の`docs/`やSkillsへの分離を検討している
+- 実在を確認していないファイルやコマンドへの参照を追加していない
 - CIが成功し、人間がレビューできる状態になっている
 
 ## 11. 人間の承認が必要な操作
@@ -130,4 +154,4 @@ docker run --rm -v "$(pwd)/tests:/app/tests:ro" ns-shift-optimizer-api python -m
 
 Ns Shiftとの契約は本リポジトリの`app/schemas.py`・`app/constants.py`と、Ns Shift側の`shifts/shift_generation/`を対応させて確認します。リクエスト必須項目、勤務区分、認証、HTTP status、エラー、`solver_status`、`issues`、`phase_results`、`metrics`の後方互換性を維持してください。
 
-API契約を変更する場合はNs Shift側の受信・保存・表示まで確認します。optimizer_benchmarkで性能を比較する場合はdataset、seed、CPU、worker数、タイムアウト、評価器の条件を揃え、実測値と推測値を分け、`FEASIBLE`と`OPTIMAL`を別に報告してください。
+API契約を変更する場合はNs Shift側の受信・保存・表示まで確認します。optimizer_benchmarkで性能を比較する場合はdataset、seed、CPU、worker数、タイムアウト、評価器の条件を揃え、実測値と推測値を分け、`FEASIBLE`と`OPTIMAL`を別に報告してください。CPU時間はAPIプロセス単位の計測であり、並行リクエストや同一プロセス内の他処理の影響を受ける可能性があります。
