@@ -2,7 +2,7 @@
 
 Ns Shift のシフト自動生成処理を、Django本体から分離して実行するためのFastAPIサービスです。
 
-最終的にはGoogle Cloud Run上でOR-Toolsを実行し、Render上のNs ShiftからHTTP経由でシフト生成を依頼する構成を予定しています。
+Google Cloud Run上でOR-Toolsを実行し、Render上のNs ShiftからHTTP経由でシフト生成を依頼する構成を想定しています。リポジトリにはCloud Run用設定がありますが、実環境へのデプロイ状況はリポジトリだけでは確定できません。
 
 ## Architecture
 
@@ -58,10 +58,7 @@ Cloud Run
 * 生成結果・最適化フェーズ結果のJSON返却
 * 入力payloadのフィールド間整合性検証
 * APIテスト
-
-未実装：
-
-* Cloud Runへのデプロイ
+* Cloud Run用の`service.yaml`と`PORT`環境変数に対応したコンテナ起動設定
 
 `/generate` はpayloadを検証した後にOR-Toolsを実行し、全スタッフ・全対象日について1件ずつ勤務結果を返します。固定の希望休・有給・特別休・研修もレスポンスに含まれます。
 
