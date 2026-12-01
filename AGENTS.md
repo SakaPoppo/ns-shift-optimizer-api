@@ -55,6 +55,7 @@ HTTP、入力変換、最適化、結果変換の責務を混在させないで�
 - `app/schemas.py`, `app/constants.py`: Ns ShiftとのAPI契約
 - `app/optimization.py`, `app/results.py`: 制約、評価、Solver状態、応答変換
 - `tests/`: 現在保証されている挙動
+- `docs/optimization-policy.md`: 最適化方針の現行実装と確認事項
 
 ## 5. ローカル開発環境
 
@@ -79,6 +80,12 @@ DB・Docker volumeの削除など、データを失う可能性がある操作�
 ## 6. テスト・品質チェック
 
 CIの基本コマンドは以下です。
+
+```bash
+./scripts/verify.sh
+```
+
+個別に確認する場合は以下を実行します。
 
 ```bash
 ruff check .
