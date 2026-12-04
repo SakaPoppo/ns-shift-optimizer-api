@@ -2,7 +2,7 @@
 
 Ns Shift のシフト自動生成処理を、Django本体から分離して実行するためのFastAPIサービスです。
 
-最終的にはGoogle Cloud Run上でOR-Toolsを実行し、Render上のNs ShiftからHTTP経由でシフト生成を依頼する構成を予定しています。
+Google Cloud Run上でOR-Toolsを実行し、Render上のNs ShiftからHTTP経由でシフト生成を依頼する構成を想定しています。リポジトリにはCloud Run用設定がありますが、実環境へのデプロイ状況はリポジトリだけでは確定できません。
 
 ## Architecture
 
@@ -58,11 +58,7 @@ Cloud Run
 * 生成結果・最適化フェーズ結果のJSON返却
 * 入力payloadのフィールド間整合性検証
 * APIテスト
-
-未実装：
-
-* Ns Shiftからの実際のHTTP通信
-* Cloud Runへのデプロイ
+* Cloud Run用の`service.yaml`と`PORT`環境変数に対応したコンテナ起動設定
 
 `/generate` はpayloadを検証した後にOR-Toolsを実行し、全スタッフ・全対象日について1件ずつ勤務結果を返します。固定の希望休・有給・特別休・研修もレスポンスに含まれます。
 
@@ -119,9 +115,10 @@ APIの正常系・validation errorなどをテストします。
 ローカルでNs Shiftと連携する場合は、以下を実行します。
 
 ```bash
-cp .env.example .env
+test -e .env || cp .env.example .env
 # Ns Shift側の .env に設定する OPTIMIZER_API_KEY と同じ値を .env に設定する
-docker compose up --build
+docker compose up -d --build
+docker compose ps
 ```
 
 `http://localhost:8080/health` でヘルスチェック、`http://localhost:8080/docs` でSwagger UIを開けます。
@@ -140,7 +137,7 @@ docker compose up -d --force-recreate
 
 CPU上限はコンテナ単位、worker数はAPIプロセス単位の設定です。`POST /generate` のリクエストごとに変更はできません。Cloud Runでは `service.yaml` のCPU limitと各環境変数を同じ値にしてデプロイします。
 
-Uvicornは1プロセスで動作し、`app/` をマウントして `--reload` で起動するため、Pythonコードの保存後はイメージを再buildせず自動再起動します。`requirements.txt` またはDockerfileを変更した場合だけ `docker compose up --build` を実行してください。
+Uvicornは1プロセスで動作し、`app/` をマウントして `--reload` で起動するため、Pythonコードの保存後はイメージを再buildせず自動再起動します。`requirements.txt` またはDockerfileを変更した場合だけ `docker compose up -d --build` を実行してください。
 
 開発時の接続経路は以下です。
 
@@ -148,6 +145,21 @@ Uvicornは1プロセスで動作し、`app/` をマウントして `--reload` �
 Ns Shift (DEBUG=true) -> http://host.docker.internal:8080 -> local Optimizer API
 Ns Shift (DEBUG=false) -> OPTIMIZER_API_URL -> Cloud Run Optimizer API
 ```
+
+停止時は次を実行します。このリポジトリはDBを持ちませんが、他のCompose環境でもvolume削除を伴う`down -v`は必要性を確認せず使用しないでください。
+
+```bash
+docker compose down
+```
+
+### トラブルシューティング
+
+- 起動状態: `docker compose ps`
+- ログ: `docker compose logs api`
+- ヘルスチェック: `curl http://localhost:8080/health`
+- Ns Shiftから接続できない場合: 両方の`OPTIMIZER_API_KEY`、Ns Shift側の`LOCAL_OPTIMIZER_API_URL`、ポート`8080`の競合を確認
+- 設定変更が反映されない場合: `docker compose up -d --force-recreate`
+- 依存関係変更後の不具合: `docker compose up -d --build`
 
 ## Run with Docker
 
@@ -250,6 +262,18 @@ Cloud Run用の設定は [service.yaml](service.yaml) でGit管理します。�
 | Billing | request-based | リクエスト処理中を中心にCPUを割り当てるため。 |
 
 DockerfileはCloud Runの`PORT`環境変数を優先し、未設定時は`8080`で`0.0.0.0`に待ち受けます。
+
+## Optimization Policy
+
+ハード制約、目的関数、フェーズ順序、Solver状態、実行条件、ベンチマーク評価は[`docs/optimization-policy.md`](docs/optimization-policy.md)を参照してください。
+
+## Verify
+
+Dockerを使い、Ruffと全PytestをCI相当の条件でまとめて実行します。
+
+```bash
+./scripts/verify.sh
+```
 
 ## Lint
 
